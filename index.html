@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>APP KID BPPTP SULBAR · Kebun Induk Darma</title>
+  <meta name="description" content="Pencatatan panen, sortir bibit, pemeliharaan, dan berita acara Kebun Induk Darma — UPTD BPPTP Dinas Perkebunan Provinsi Sulawesi Barat.">
+  <meta name="theme-color" content="#1F4D38">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="KID Darma">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./ikon/ikon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./ikon/ikon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="./css/style.css?v=1.0.0">
+</head>
+<body>
+  <div class="bilah-muat" id="bilah-muat"></div>
+
+  <div class="layar-awal" id="muat-awal">
+    <div style="text-align:center">
+      <div class="logo-bulat"><svg class="ik b" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4"/><path d="M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3"/><path d="M5.89 9.71c-2.15 2.15-2.3 5.47-.35 7.43l4.24-4.25.7-.7.71-.71 2.12-2.12c-1.95-1.96-5.27-1.8-7.42.35"/><path d="M11 15.5c.5 2.5-.17 4.5-1 6.5h4c2-5.5-.5-12-1-14"/></svg></div>
+      <div class="redup kecil">Memuat Kebun Induk Darma…</div>
+    </div>
+  </div>
+
+  <div id="layar-login" class="login" hidden>
+    <div class="kartu">
+      <div class="logo-bulat"><svg class="ik b" aria-hidden="true"><use href="#i-tree-palm"/></svg></div>
+      <h1>Kebun Induk Darma</h1>
+      <p class="inst">UPTD Balai Proteksi dan Perbenihan Tanaman Perkebunan<br>Dinas Perkebunan Provinsi Sulawesi Barat</p>
+      <div id="login-pesan" class="catatan" hidden style="margin-bottom:14px"></div>
+      <form id="form-login" class="form-grid" autocomplete="on" novalidate>
+        <label class="bidang"><span>Nama Pengguna</span>
+          <div class="in-ikon"><svg class="ik" aria-hidden="true"><use href="#i-user-round"/></svg><input class="in" id="in-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="mis. ahmad.fauzi" required></div>
+        </label>
+        <label class="bidang"><span>PIN / Kata Sandi</span>
+          <div class="in-ikon"><svg class="ik" aria-hidden="true"><use href="#i-lock"/></svg><input class="in" id="in-pin" name="pin" type="password" autocomplete="current-password" placeholder="Masukkan PIN atau kata sandi" required>
+            <button type="button" class="ikon-tombol kanan" id="lihat-pin" aria-label="Tampilkan PIN"><svg class="ik" aria-hidden="true"><use href="#i-eye"/></svg></button></div>
+        </label>
+        <button class="tombol besar penuh" id="btn-masuk" type="submit">Masuk</button>
+        <div id="login-galat" class="pesan-galat" hidden role="alert"></div>
+      </form>
+      <p class="catatan-kaki">Akun dibuat oleh Admin. Lupa PIN? Hubungi Admin untuk mengatur ulang.</p>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+      <div class="merek"><div class="logo"><svg class="ik b" aria-hidden="true"><use href="#i-tree-palm"/></svg></div><div><b id="merek-nama">Kebun Induk Darma</b><small>UPTD BPPTP · Disbun Sulbar</small></div></div>
+      <nav id="menu"></nav>
+      <div class="kaki">
+        <button type="button" data-pasang data-pasang-tombol hidden><svg class="ik" aria-hidden="true"><use href="#i-smartphone"/></svg>Pasang di HP</button>
+        <button type="button" class="keluar" data-keluar><svg class="ik" aria-hidden="true"><use href="#i-log-out"/></svg>Keluar</button>
+      </div>
+    </aside>
+    <div class="tirai" id="tirai" hidden></div>
+    <div class="utama">
+      <header class="topbar">
+        <div class="merek-hp"><svg class="ik b" aria-hidden="true"><use href="#i-tree-palm"/></svg><span id="merek-hp-nama">Kebun Induk Darma</span></div>
+        <div class="judul" id="judul-topbar"></div>
+        <div class="kanan">
+          <a class="ikon-tombol" id="lonceng" href="#/serangan" aria-label="Laporan hama & penyakit"><svg class="ik" aria-hidden="true"><use href="#i-bell"/></svg><span class="titik" hidden></span></a>
+          <a class="pengguna" href="#/akun" style="text-decoration:none;color:inherit"><div class="nm"><b id="pengguna-nama"></b><small id="pengguna-peran"></small></div><div class="avatar" id="avatar"></div></a>
+        </div>
+      </header>
+      <div class="offline" id="bilah-offline" hidden><svg class="ik k" aria-hidden="true"><use href="#i-wifi-off"/></svg>Tidak ada koneksi internet. Data yang tampil mungkin belum terbaru. Simpan ulang setelah koneksi kembali.</div>
+      <main class="isi" id="isi" tabindex="-1"></main>
+    </div>
+    <nav class="navbawah" id="navbawah" aria-label="Navigasi cepat"></nav>
+  </div>
+
+  <div class="toast-wadah" id="toast-wadah" aria-live="polite"></div>
+
+  <script src="./js/config.js?v=1.0.0"></script>
+  <script src="./js/ikon.js?v=1.0.0"></script>
+  <script src="./js/cetak.js?v=1.0.0" defer></script>
+  <script src="./js/inti.js?v=1.0.0" defer></script>
+  <script src="./js/hal-panen.js?v=1.0.0" defer></script>
+  <script src="./js/hal-laporan.js?v=1.0.0" defer></script>
+  <script src="./js/hal-kebun.js?v=1.0.0" defer></script>
+  <script src="./js/hal-ba.js?v=1.0.0" defer></script>
+  <script src="./js/hal-admin.js?v=1.0.0" defer></script>
+</body>
+</html>
