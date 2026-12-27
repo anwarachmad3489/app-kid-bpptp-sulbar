@@ -271,6 +271,35 @@ img[data-thumb]:not([src]) { opacity: 0; } img.siap { animation: pudar .3s; }
 .langkah button.aktif { background: var(--primer); color: #fff; border-color: var(--primer); }
 .pin-tampil { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: 30px; letter-spacing: .25em; font-weight: 700; text-align: center; background: var(--tint); border-radius: var(--r-s); padding: 16px; color: var(--primer-tua); }
 
+/* ---------- v1.1.0: logo, live, sortir bibit, kelola sesi, keterangan ---------- */
+[data-logo].pakai-gambar { background: #fff !important; padding: 4px; overflow: hidden; animation: none; }
+[data-logo].pakai-gambar img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.topbar .logo-hp { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0; }
+.topbar .logo-hp.pakai-gambar { padding: 0; background: transparent !important; }
+.logo-pratinjau { width: 72px; height: 72px; border-radius: 16px; border: 1px solid var(--garis); background: #fff; display: grid; place-items: center; overflow: hidden; color: var(--primer); padding: 6px; }
+.logo-pratinjau img { width: 100%; height: 100%; object-fit: contain; }
+.l-live { background: #FEE2E2; color: #B91C1C; letter-spacing: .05em; font-weight: 700; }
+.titik-live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #DC2626; animation: kedip 1.4s ease-in-out infinite; }
+@keyframes kedip { 50% { opacity: .25; } }
+.live-besar { font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -.01em; }
+.live-besar small { font-size: 14px; font-weight: 500; color: var(--teks-2); }
+.bar-kemajuan.besar { height: 12px; }
+.live-daftar { display: grid; }
+.live-baris { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 18px; border-top: 1px solid var(--garis); }
+.live-baris > b { font-size: 16px; }
+.live-baris.baru { animation: sorot 2.6s ease-out; }
+.live-stat .lbl { padding-right: 42px; }
+.live-jam { display: grid; gap: 8px; }
+.live-jam-baris { display: grid; grid-template-columns: 46px minmax(0, 1fr) 44px; gap: 10px; align-items: center; font-size: 13.5px; }
+.live-jam-baris > span:first-child { color: var(--teks-2); }
+.live-jam-baris > b { text-align: right; }
+@keyframes sorot { from { background: #FEF3C7; } to { background: transparent; } }
+.batas-bibit { display: block; margin-top: 3px; text-align: right; white-space: nowrap; }
+.kotak-aksi { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--garis); border-radius: var(--r-s); background: var(--latar); }
+.zona-bahaya { border-color: #FECACA; }
+.ket-panen { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; background: #FFFBEB; color: #92400E; border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere; }
+.ket-panen .ik { margin-top: 2px; }
+
 /* ---------- responsif ---------- */
 @media (max-width: 1180px) { .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g-utama { grid-template-columns: minmax(0, 1fr); } .sticky-atas { position: static; } }
 @media (max-width: 1023px) {
@@ -284,6 +313,8 @@ img[data-thumb]:not([src]) { opacity: 0; } img.siap { animation: pudar .3s; }
   .isi { padding: 16px; }
   .toast-wadah { bottom: calc(var(--navbawah) + var(--aman-b) + 10px); }
   .bilah-simpan.lengket-hp { position: fixed; left: 0; right: 0; bottom: calc(var(--navbawah) + var(--aman-b)); margin: 0; border-radius: 0; box-shadow: 0 -4px 16px rgba(28, 43, 34, .08); z-index: 33; }
+  /* ruang di bawah formulir setinggi bilah Simpan, agar isian terakhir (tandan & keterangan) bisa digulir hingga terlihat */
+  .kartu.punya-bilah-hp { padding-bottom: calc(var(--tinggi-bilah, 84px) + 24px); }
 }
 @media (max-width: 760px) {
   .g2, .g3, .form-grid.dua, .form-grid.tiga { grid-template-columns: minmax(0, 1fr); }
@@ -299,6 +330,8 @@ img[data-thumb]:not([src]) { opacity: 0; } img.siap { animation: pudar .3s; }
   .bilah-simpan { margin: 16px -16px -16px; }
   .galeri { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .pratinjau-kertas iframe { height: 60vh; }
+  .live-besar { font-size: 28px; }
+  .live-baris { padding: 10px 14px; }
 }
 @media (min-width: 761px) { .hanya-hp { display: none !important; } }
 

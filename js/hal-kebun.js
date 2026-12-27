@@ -47,7 +47,8 @@ Router.daftar('dokumen', {
       ctx.on('input', '#cari', (e, i) => { st.cari = i.value; gambar(); });
       ctx.on('click', '[data-kat]', (e, b) => { st.kat = b.getAttribute('data-kat'); $$('[data-kat]', ctx.el).forEach((x) => x.classList.toggle('aktif', x === b)); gambar(); });
       const ambil = (id, btn) => sibuk(btn, API.panggil('dok.unduh', { id }));
-      ctx.on('click', '[data-lihat]', (e, b) => { const d = dl.data.find((x) => x.id === b.getAttribute('data-lihat')); ambil(d.id, b).then((f) => lihatPdf(d.judul, f.mime, f.data, f.nama)).catch((er) => toast(er.message, 'galat')); });
+      /* Lihat: PDF langsung terbuka di tab baru (tanpa jendela perantara) */
+      ctx.on('click', '[data-lihat]', (e, b) => { const d = dl.data.find((x) => x.id === b.getAttribute('data-lihat')); bukaPdfTab(d.id, d.judul, () => API.panggil('dok.unduh', { id: d.id }), b); });
       ctx.on('click', '[data-unduh]', (e, b) => ambil(b.getAttribute('data-unduh'), b).then((f) => unduhB64(f.nama, f.mime, f.data)).catch((er) => toast(er.message, 'galat')));
       ctx.on('click', '[data-hapus]', (e, b) => { const d = dl.data.find((x) => x.id === b.getAttribute('data-hapus')); konfirmasi('Hapus dokumen?', '<b>' + esc(d.judul) + '</b> akan dihapus dari daftar dan berkasnya dipindahkan ke sampah Drive.', { ya: 'Hapus', bahaya: true }).then((y) => { if (y) T('dok.hapus', { id: d.id }, { sesudah: [['dok.list', {}]] }).then(() => { toast('Dokumen dihapus.'); Router.segarkan(); }).catch((er) => toast(er.message, 'galat')); }); });
       ctx.on('click', '[data-ubah]', (e, b) => { const d = dl.data.find((x) => x.id === b.getAttribute('data-ubah')); modalDokumen(d); });
@@ -99,7 +100,7 @@ Router.daftar('pemeliharaan', {
     return q.serangan ? [['opt.detail', { id: q.serangan }]] : [];
   },
   render(ctx) {
-    const st = ctx.st, q = ctx.q, bisaInput = Sesi.adalah('pencatat', 'koordinator', 'popt', 'admin');
+    const st = ctx.st, q = ctx.q, bisaInput = Sesi.adalah('pencatat', 'koordinator', 'popt', 'perbenihan', 'admin');
     st.tab = q.serangan || q.tab === 'input' ? 'input' : (st.tab || (bisaInput ? 'input' : 'riwayat'));
     if (!bisaInput && st.tab === 'input') st.tab = 'riwayat';
     return muatHal(ctx).then((hasil) => {
@@ -186,7 +187,7 @@ Router.daftar('serangan', {
   render(ctx) {
     if (ctx.q.baru || ctx.q.ubah) return muatHal(ctx).then((h) => renderFormOpt(ctx, h[0] ? h[0].serangan : null));
     if (ctx.q.id) return muatHal(ctx).then(([d]) => renderDetailOpt(ctx, d));
-    const st = ctx.st, bisaLapor = Sesi.adalah('koordinator', 'popt', 'admin'), bisaTl = bisaLapor;
+    const st = ctx.st, bisaLapor = Sesi.adalah('koordinator', 'popt', 'perbenihan', 'admin'), bisaTl = bisaLapor, bisaSelesai = Sesi.adalah('koordinator', 'popt', 'admin');
     return muatHal(ctx).then(([d]) => {
       const f = st.f || {};
       ctx.el.innerHTML = `<div class="kepala-hal"><div><h1 class="judul-hal">Laporan Hama & Penyakit</h1><div class="sub-hal">Pantau serangan, tingkat keparahan, dan tindak lanjut lapangan</div></div>
@@ -203,7 +204,7 @@ Router.daftar('serangan', {
               <div style="min-width:0"><a href="#/serangan?id=${encodeURIComponent(r.id)}" class="tebal" style="color:var(--teks);text-decoration:none;font-size:16px">${esc(r.nama_opt)}</a>
               <div class="meta" style="margin-top:4px"><span>${ikon('map-pin', 'k')}${esc(r.lokasi)}</span><span>${ikon('calendar', 'k')}${esc(tglId(r.tanggal))}</span><span>${ikon('user-round', 'k')}${esc(r.pelapor)}</span><span>${ikon('clipboard-check', 'k')}${r.tindakLanjut} tindak lanjut</span></div></div></div>
             <div class="baris akhir"><a class="tombol garis kecil" href="#/serangan?id=${encodeURIComponent(r.id)}">Detail</a>
-              ${bisaTl && r.status !== 'Selesai' ? `<a class="tombol garis kecil" href="#/pemeliharaan?tab=input&serangan=${encodeURIComponent(r.id)}">${ikon('clipboard-check', 'k')} Catat Tindak Lanjut</a><button class="tombol kecil" data-selesai="${esc(r.id)}">${ikon('circle-check', 'k')} Tandai Selesai</button>` : ''}</div></div>`).join('')}</div>`
+              ${bisaTl && r.status !== 'Selesai' ? `<a class="tombol garis kecil" href="#/pemeliharaan?tab=input&serangan=${encodeURIComponent(r.id)}">${ikon('clipboard-check', 'k')} Catat Tindak Lanjut</a>` : ''}${bisaSelesai && r.status !== 'Selesai' ? `<button class="tombol kecil" data-selesai="${esc(r.id)}">${ikon('circle-check', 'k')} Tandai Selesai</button>` : ''}</div></div>`).join('')}</div>`
           : `<div class="kartu">${kosong('bug', 'Tidak ada laporan', st.status || Object.values(f).some(Boolean) ? 'Tidak ada laporan untuk filter ini.' : 'Belum ada serangan hama atau penyakit yang dilaporkan.', bisaLapor ? `<a class="tombol aksen" href="#/serangan?baru=1">${ikon('plus')} Lapor Serangan</a>` : '')}</div>`}`;
       ctx.on('click', '[data-status]', (e, b) => { st.status = b.getAttribute('data-status'); Router.segarkan(); });
       ctx.on('submit', '#filter', (e, fm) => { e.preventDefault(); st.f = nilaiForm(fm); Router.segarkan(); });
@@ -218,7 +219,7 @@ function ubahStatusOpt(id, status, btn, sesudah) {
   konfirmasi(teks[0], teks[1], { ya: teks[2] }).then((y) => { if (y) sibuk(btn, T('opt.status', { id, status }, { sesudah })).then(() => { toast('Status laporan diperbarui.'); Router.segarkan(); }).catch((er) => toast(er.message, 'galat')); });
 }
 function renderDetailOpt(ctx, d) {
-  const r = d.serangan, bisaTl = Sesi.adalah('koordinator', 'popt', 'admin'), koord = Sesi.adalah('koordinator', 'admin');
+  const r = d.serangan, bisaTl = Sesi.adalah('koordinator', 'popt', 'perbenihan', 'admin'), bisaSelesai = Sesi.adalah('koordinator', 'popt', 'admin'), koord = Sesi.adalah('koordinator', 'admin');
   ctx.el.innerHTML = `<div class="kepala-hal"><div><a href="#/serangan" class="kecil" style="text-decoration:none">${ikon('chevron-left', 'k')} Semua laporan</a><h1 class="judul-hal" style="margin-top:4px">${esc(r.nama_opt)}</h1>
       <div class="baris" style="margin-top:6px">${lencanaStatus(r.tingkat)}${lencanaStatus(r.status)}${r.pit ? lencanaPit() : ''}<span class="lencana l-abu">${esc(r.jenis)}</span></div></div>
       <div class="aksi">${r.bisaUbah ? `<a class="tombol garis" href="#/serangan?ubah=${encodeURIComponent(r.id)}">${ikon('pencil')} Edit</a>` : ''}${bisaTl && r.status !== 'Selesai' ? `<a class="tombol aksen" href="#/pemeliharaan?tab=input&serangan=${encodeURIComponent(r.id)}">${ikon('clipboard-check')} Catat Tindak Lanjut</a>` : ''}</div></div>
@@ -229,7 +230,7 @@ function renderDetailOpt(ctx, d) {
       <div class="kartu"><div class="kartu-kepala"><div class="h2">Riwayat Tindak Lanjut</div><span class="lencana l-hijau">${d.tindakLanjut.length}</span></div>
         ${d.tindakLanjut.length ? `<div class="garis-waktu">${d.tindakLanjut.map((t) => `<div class="gw"><div class="bul">${ikon('clipboard-check', 'k')}</div><div><div class="baris"><b>${esc(tglId(t.tanggal))}</b><span class="lencana l-oranye">${esc(lokasiTeks(t))}</span></div><div class="kecil">${esc(t.uraian)}</div><div class="mini redup">${t.pelaksana ? esc(t.pelaksana) + ' · ' : ''}dicatat ${esc(t.dicatat_oleh)}</div></div></div>`).join('')}</div>` : '<p class="redup kecil">Belum ada tindak lanjut.</p>'}</div></div>
       <div class="tumpuk">${r.foto_id ? `<div class="kartu tanpa-pad"><img data-thumb="${esc(r.foto_thumb_id || r.foto_id)}" alt="Foto temuan" style="width:100%;display:block;cursor:zoom-in;min-height:120px;background:var(--permukaan-2)" data-lihat></div>` : ''}
-        <div class="kartu" style="display:grid;gap:8px">${bisaTl && r.status !== 'Selesai' ? `<button class="tombol penuh" data-status="Selesai">${ikon('circle-check')} Tandai Selesai</button>` : ''}${koord && r.status === 'Selesai' ? `<button class="tombol garis penuh" data-status="Buka">${ikon('rotate-ccw')} Buka kembali</button>` : ''}
+        <div class="kartu" style="display:grid;gap:8px">${bisaSelesai && r.status !== 'Selesai' ? `<button class="tombol penuh" data-status="Selesai">${ikon('circle-check')} Tandai Selesai</button>` : ''}${koord && r.status === 'Selesai' ? `<button class="tombol garis penuh" data-status="Buka">${ikon('rotate-ccw')} Buka kembali</button>` : ''}
           ${r.bisaUbah && !d.tindakLanjut.length ? `<button class="tombol bahaya-garis penuh" data-hapus>${ikon('trash-2')} Hapus laporan</button>` : ''}${r.cakupan === 'Per Pohon' ? `<button class="tombol hantu penuh" data-pohon="${r.pohon}">${ikon('trees')} Riwayat pohon #${r.pohon}</button>` : ''}</div></div></div>`;
   const ses = [['opt.detail', { id: r.id }]];
   ctx.on('click', '[data-status]', (e, b) => ubahStatusOpt(r.id, b.getAttribute('data-status'), b, ses));

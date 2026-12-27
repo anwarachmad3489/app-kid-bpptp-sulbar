@@ -18,7 +18,7 @@ Router.daftar('pengguna', {
           <select class="in" id="f-peran" style="width:auto"><option value="">Semua peran</option>${Object.keys(peran).map((k) => `<option value="${k}"${st.peran === k ? ' selected' : ''}>${esc(peran[k])}</option>`).join('')}</select></div></div>
         <div class="kartu tanpa-pad"><div id="tabel-user"></div></div>
         <p class="mini redup">Akses darurat (nama pengguna <code>darurat</code>) tidak tampil di daftar ini; sandinya diatur ulang dari editor Apps Script (fungsi <code>resetAksesDarurat</code>).</p>`;
-      const warna = { koordinator: 'l-ok', pencatat: 'l-pit', popt: 'l-merah', kasi: 'l-biru', kupt: 'l-oranye', admin: 'l-abu' };
+      const warna = { koordinator: 'l-ok', pencatat: 'l-pit', popt: 'l-merah', perbenihan: 'l-hijau', kasi: 'l-biru', kupt: 'l-oranye', admin: 'l-abu' };
       const gambar = () => {
         const q = (st.cari || '').toLowerCase();
         const rows = d.filter((u) => (!st.peran || u.peran === st.peran) && (!q || (u.nama + ' ' + u.username + ' ' + u.nip).toLowerCase().indexOf(q) >= 0));
@@ -27,8 +27,8 @@ Router.daftar('pengguna', {
             <td><span class="lencana ${warna[u.peran] || 'l-abu'}">${esc(u.peranLabel)}</span></td><td class="kecil">${esc(u.nip || '-')}</td>
             <td class="kecil">${u.no_wa ? ikon('phone', 'k') + ' ' + esc(u.no_wa) + '<br>' : ''}${u.email ? ikon('mail', 'k') + ' ' + esc(u.email) : ''}${!u.no_wa && !u.email ? '<span class="redup">-</span>' : ''}</td>
             <td><label class="saklar"><input type="checkbox" data-aktif="${esc(u.id)}" ${u.aktif === 'YA' ? 'checked' : ''} ${u.id === Sesi.me.id ? 'disabled' : ''}><span class="jalur"></span><span class="kecil">${u.aktif === 'YA' ? 'Aktif' : 'Nonaktif'}</span></label></td>
-            <td class="n"><div class="baris akhir nowrap"><button class="tombol garis kecil" data-edit="${esc(u.id)}">Edit</button><button class="tombol garis kecil" data-reset="${esc(u.id)}">${ikon('key-round', 'k')} Reset PIN</button></div></td></tr>`).join('')}</tbody></table></div>`
-          : `<div style="padding:18px">${kosong('users', d.length ? 'Tidak ada yang cocok' : 'Belum ada pengguna', d.length ? 'Ubah kata kunci atau filter peran.' : 'Tambahkan Koordinator, Petugas Pencatat, Petugas POPT, Kepala Seksi, dan Kepala UPTD.')}</div>`;
+            <td class="n"><div class="baris akhir nowrap"><button class="tombol garis kecil" data-edit="${esc(u.id)}">Edit</button><button class="tombol garis kecil" data-reset="${esc(u.id)}">${ikon('key-round', 'k')} Reset PIN</button><button class="tombol bahaya-garis kecil ikon" data-hapus-user="${esc(u.id)}" ${u.id === Sesi.me.id ? 'disabled title="Akun sendiri tidak dapat dihapus"' : ''} aria-label="Hapus pengguna ${esc(u.nama)}">${ikon('trash-2', 'k')}</button></div></td></tr>`).join('')}</tbody></table></div>`
+          : `<div style="padding:18px">${kosong('users', d.length ? 'Tidak ada yang cocok' : 'Belum ada pengguna', d.length ? 'Ubah kata kunci atau filter peran.' : 'Tambahkan Koordinator, Petugas Pencatat, Petugas POPT, Petugas Perbenihan, Kepala Seksi, dan Kepala UPTD.')}</div>`;
       };
       gambar();
       ctx.on('input', '#cari', (e, i) => { st.cari = i.value; gambar(); });
@@ -40,6 +40,12 @@ Router.daftar('pengguna', {
         const lanjut = () => T('user.simpan', Object.assign({}, u, { aktif: c.checked ? 'YA' : 'TIDAK' }), { sesudah: [['user.list', {}]] }).then(() => { toast(u.nama + (c.checked ? ' diaktifkan.' : ' dinonaktifkan; sesinya diputus.')); Router.segarkan(); }).catch((er) => { c.checked = !c.checked; toast(er.message, 'galat'); });
         if (!c.checked) konfirmasi('Nonaktifkan ' + u.nama + '?', 'Pengguna tidak dapat masuk dan sesi yang sedang berjalan langsung berakhir.', { ya: 'Nonaktifkan', bahaya: true }).then((y) => { if (y) lanjut(); else c.checked = true; });
         else lanjut();
+      });
+      ctx.on('click', '[data-hapus-user]', (e, b) => {
+        const u = d.find((x) => x.id === b.getAttribute('data-hapus-user'));
+        konfirmasi('Hapus pengguna ' + u.nama + '?', `Akun <b>${esc(u.username)}</b> (${esc(u.peranLabel)}) dihapus dari daftar pengguna dan sesi loginnya langsung diputus. Data yang pernah dicatat pengguna ini tetap tersimpan atas namanya.<br><br>Bila hanya ingin mencegah masuk sementara, gunakan saklar <b>Nonaktif</b>.`, { ya: 'Hapus Pengguna', bahaya: true }).then((y) => {
+          if (y) sibuk(b, T('user.hapus', { id: u.id }, { sesudah: [['user.list', {}]] })).then((r) => { toast('Pengguna ' + r.nama + ' dihapus.'); Router.segarkan(); }).catch((er) => toast(er.message, 'galat'));
+        });
       });
       ctx.on('click', '[data-reset]', (e, b) => { const u = d.find((x) => x.id === b.getAttribute('data-reset')); konfirmasi('Atur ulang PIN ' + u.nama + '?', 'PIN baru dibuat acak dan sesi pengguna diputus.', { ya: 'Atur ulang PIN' }).then((y) => { if (y) sibuk(b, T('user.resetPin', { id: u.id })).then((r) => tampilPin(r.nama, r.pin)).catch((er) => toast(er.message, 'galat')); }); });
     });
@@ -87,8 +93,8 @@ function contohData(jenis) {
   const ttd = { koordinator: { nama: 'Nama Koordinator', nip: '19800101 200501 1 001' }, kasi: { nama: 'Nama Kepala Seksi', nip: '19750505 200001 1 002' }, kupt: { nama: 'Nama Kepala UPTD', nip: '19700303 199503 1 003' } };
   const dasar = { subjudul: 'Data contoh untuk pratinjau', dicetakOleh: Sesi.me ? Sesi.me.nama : '', waktuCetak: sekarangTeks(), tanggalCetak: hariIni(), ttd };
   if (jenis === 'ba') return Object.assign(dasar, { ba: { nomor: '001/BA-BIBIT/KID-DARMA/XII/2026', tanggal_ambil: hariIni(), jml_tandan: 36, tgl_sortir: hariIni(), tgl_selesai_sortir: hariIni(), tujuan: 'Pembibitan UPTD', catatan: 'Contoh catatan kondisi buah.' }, lokasi: 'Kebun Induk Darma Blok A, Kelurahan Darma, Kecamatan Polewali, Kabupaten Polewali Mandar', kebun: 'Kebun Induk Darma', pohon: pohon.slice(0, 5).map((p) => ({ pohon: p.pohon, blok: p.blok, pit: p.pit, jumlah: 12, kualitas: 'Baik' })), total: 60, rekapKualitas: { Baik: 60 }, tim: [{ nama: 'Pemanjat Contoh', peran: 'Pemanjat Kelapa' }, { nama: 'Pemungut Contoh', peran: 'Pemungut Kelapa' }], foto: [{ url: '', keterangan: 'Foto buah bibit' }] });
-  if (jenis === 'lap_sesi') return Object.assign(dasar, { sesi: { tanggal: hariIni(), hari: HARI[new Date().getDay()], status: 'Ditutup' }, pohon, totalBuah: 300, totalTandan: 60, blok: { A: { pohon: 6, tandan: 36, buah: 180 }, B: { pohon: 1, tandan: 6, buah: 39 }, C: { pohon: 3, tandan: 18, buah: 81 } }, pitVs: { pit: { pohon: 9, buah: 270 }, non: { pohon: 1, buah: 30 } }, sortir: { bibit: 60, rusak: 10, kecil: 8, ringan: 4, kopong: 3, lain: 15, total: 100 }, bibit: [{ pohon: 1, pit: true, jumlah: 12, kualitas: 'Baik' }], tim: [{ nama: 'Pemanjat Contoh', peran: 'Pemanjat Kelapa' }], biaya: [{ uraian: 'Upah pemanjat', jumlah: 300000 }], totalBiaya: 300000, foto: [] });
-  if (jenis === 'rekap_sesi') return Object.assign(dasar, { tahun: '2026', data: [{ tanggal: '2026-12-20', status: 'Ditutup', pohon: 120, pohonPit: 80, tandan: 600, buah: 2400, bibit: 500, biaya: 900000 }, { tanggal: '2026-09-14', status: 'Ditutup', pohon: 110, pohonPit: 75, tandan: 560, buah: 2210, bibit: 430, biaya: 850000 }], total: { pohon: 230, pohonPit: 155, tandan: 1160, buah: 4610, bibit: 930, biaya: 1750000 } });
+  if (jenis === 'lap_sesi') return Object.assign(dasar, { sesi: { tanggal: hariIni(), hari: HARI[new Date().getDay()], status: 'Ditutup', panen_ke: 2, tahun: hariIni().slice(0, 4) }, pohon: pohon.map((p, i) => i === 1 ? Object.assign({}, p, { keterangan: 'Contoh keterangan: tandan ke-3 sebagian busuk' }) : p), totalBuah: 300, totalTandan: 60, blok: { A: { pohon: 6, tandan: 36, buah: 180 }, B: { pohon: 1, tandan: 6, buah: 39 }, C: { pohon: 3, tandan: 18, buah: 81 } }, pitVs: { pit: { pohon: 9, buah: 270 }, non: { pohon: 1, buah: 30 } }, sortir: { bibit: 60, rusak: 10, kecil: 8, ringan: 4, kopong: 3, lain: 15, total: 100 }, bibit: [{ pohon: 1, pit: true, jumlah: 12, kualitas: 'Baik' }], tim: [{ nama: 'Pemanjat Contoh', peran: 'Pemanjat Kelapa' }], biaya: [{ uraian: 'Upah pemanjat', jumlah: 300000 }], totalBiaya: 300000, foto: [] });
+  if (jenis === 'rekap_sesi') return Object.assign(dasar, { tahun: '2026', data: [{ tanggal: '2026-12-20', panen_ke: 2, status: 'Ditutup', pohon: 120, pohonPit: 80, tandan: 600, buah: 2400, bibit: 500, biaya: 900000 }, { tanggal: '2026-09-14', panen_ke: 1, status: 'Ditutup', pohon: 110, pohonPit: 75, tandan: 560, buah: 2210, bibit: 430, biaya: 850000 }], total: { pohon: 230, pohonPit: 155, tandan: 1160, buah: 4610, bibit: 930, biaya: 1750000 } });
   if (jenis === 'rekap_pohon') return Object.assign(dasar, { tahun: '2026', data: pohon.map((p) => ({ pohon: p.pohon, blok: p.blok, pit: p.pit, kali: 4, tandan: 20, buah: p.total_buah * 4, rata: p.total_buah, bibit: 10 })), pitVs: { pit: { pohon: 9, buah: 1080 }, non: { pohon: 1, buah: 120 } } });
   if (jenis === 'rekap_tahun') return Object.assign(dasar, { data: [{ tahun: '2026', sesi: 5, tandan: 2900, buah: 11800, bibit: 2400, biaya: 4300000 }, { tahun: '2025', sesi: 4, tandan: 2500, buah: 10200, bibit: 2100, biaya: 3900000 }] });
   if (jenis === 'lap_pml') return Object.assign(dasar, { tahun: '2026', bulan: '', total: 3, perJenis: { Pemupukan: 1, 'Pengendalian OPT': 1, 'Kegiatan Lain': 1 }, perBlok: { A: 1, B: 1, C: 0, Kebun: 1 }, perBulan: BULAN.map((b, i) => ({ bulan: b.slice(0, 3), Pemupukan: i === 2 ? 1 : 0, 'Pengendalian OPT': i === 6 ? 1 : 0, 'Kegiatan Lain': i === 10 ? 1 : 0 })), data: [{ tanggal: '2026-03-10', jenis: 'Pemupukan', cakupan: 'Per Blok', blok: 'A', uraian: 'NPK 1 kg/pohon', pelaksana: 'Regu A', dicatat_oleh: 'Petugas' }] });
@@ -298,7 +304,11 @@ Router.daftar('pengaturan', {
         <div class="grid g2" style="align-items:start"><form class="kartu" id="form-set" novalidate><div class="h2" style="margin-bottom:12px">Pengaturan Umum</div><div class="form-grid">
             ${d.daftar.filter((x) => x.ubah).map((x) => bidang({ nama: x.k, label: x.ket, nilai: x.nilai, tipe: /^BATAS_|IDLE/.test(x.k) ? 'number' : x.k === 'KEEP_WARM' ? 'select' : 'text', pilihan: ['on', 'off'], ph: x.k === 'APP_URL' ? 'https://username.github.io/app-kid-bpptp-sulbar/' : '' })).join('')}
             <button class="tombol" type="submit">${ikon('save')} Simpan Pengaturan</button></div></form>
-          <div class="tumpuk"><div class="kartu"><div class="h2" style="margin-bottom:10px">Data & Sistem</div>
+          <div class="tumpuk"><div class="kartu"><div class="h2" style="margin-bottom:6px">Logo Aplikasi</div><p class="mini redup" style="margin:0 0 12px">Tampil di halaman masuk, menu samping, dan bilah atas aplikasi. Gambar diperkecil otomatis. Ikon aplikasi yang sudah terpasang di HP tidak ikut berubah.</p>
+              <div class="baris" style="gap:14px"><div class="logo-pratinjau">${d.logo ? `<img src="${esc(d.logo)}" alt="Logo aplikasi">` : ikon('tree-palm', 'b')}</div>
+                <div style="display:grid;gap:8px"><button class="tombol garis" data-aksi="logo-ganti">${ikon('image')} ${d.logo ? 'Ganti logo' : 'Unggah logo'}</button>${d.logo ? `<button class="tombol hantu" data-aksi="logo-bawaan">${ikon('rotate-ccw')} Pakai logo bawaan</button>` : ''}</div></div>
+              <p class="mini redup" style="margin:10px 0 0">Format PNG, JPG, atau WEBP. Disarankan gambar persegi berlatar transparan.</p></div>
+            <div class="kartu"><div class="h2" style="margin-bottom:10px">Data & Sistem</div>
               <div style="display:grid;gap:8px">${d.tautan.spreadsheet ? `<a class="tombol garis" href="${esc(d.tautan.spreadsheet)}" target="_blank" rel="noopener">${ikon('table')} Buka spreadsheet database</a>` : ''}${d.tautan.folder ? `<a class="tombol garis" href="${esc(d.tautan.folder)}" target="_blank" rel="noopener">${ikon('folder-open')} Buka folder Google Drive</a>` : ''}
               <button class="tombol garis" data-aksi="segarkan">${ikon('refresh-cw')} Segarkan cache server</button></div>
               <p class="mini redup" style="margin:10px 0 0">Gunakan "Segarkan cache server" setelah mengubah data langsung di Google Sheets. Tanpa itu, perubahan manual terlihat paling lambat 1 jam.</p>
@@ -309,6 +319,12 @@ Router.daftar('pengaturan', {
       const f = $('#form-set', ctx.el);
       f.addEventListener('submit', (e) => { e.preventDefault(); sibuk($('button[type=submit]', f), T('pengaturan.simpan', { nilai: nilaiForm(f) }, { sesudah: [['pengaturan.get', {}]] })).then((r) => { toast(r.pesan); Router.segarkan(); }).catch((er) => tampilGalat(f, er)); });
       ctx.on('click', '[data-aksi="segarkan"]', (e, b) => sibuk(b, API.panggil('sistem.segarkan', {})).then((r) => { Data.hapusSemua(); toast(r.pesan); }).catch((er) => toast(er.message, 'galat')));
+      const simpanLogo = (data, b) => sibuk(b, T('pengaturan.logo', { data }, { sesudah: [['pengaturan.get', {}]] })).then((r) => { Merek.simpan(r.v, data); toast(r.pesan); Router.segarkan(); }).catch((er) => toast(er.message, 'galat'));
+      ctx.on('click', '[data-aksi="logo-ganti"]', (e, b) => pilihBerkas('image/png,image/jpeg,image/webp').then(async (fs) => {
+        if (!fs[0]) return;
+        try { simpanLogo(await kecilkanLogo(fs[0]), b); } catch (er) { toast(er.message || 'Gambar tidak dapat dibaca.', 'galat'); }
+      }));
+      ctx.on('click', '[data-aksi="logo-bawaan"]', (e, b) => konfirmasi('Pakai logo bawaan?', 'Logo yang diunggah diganti kembali dengan ikon pohon kelapa bawaan.', { ya: 'Pakai bawaan' }).then((y) => { if (y) simpanLogo('', b); }));
       ctx.on('click', '[data-aksi="pindai"]', (e, b) => {
         const sumber = $('#sumber', ctx.el).value.trim(); if (!sumber) return toast('Isi ID atau URL spreadsheet lama.', 'peringatan');
         sibuk(b, API.panggil('mig.pindai', { sumber })).then((r) => {
@@ -326,6 +342,23 @@ Router.daftar('pengaturan', {
     });
   }
 });
+
+/* Logo diperkecil di peramban (maks. 256 px, < 45.000 karakter) agar ringan dan muat di satu sel Sheets. */
+async function kecilkanLogo(file) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Pilih gambar PNG, JPG, atau WEBP.');
+  let src;
+  try { src = await createImageBitmap(file); }
+  catch (e) { src = await new Promise((ok, gagal) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => gagal(new Error('Gambar tidak dapat dibuka.')); im.src = URL.createObjectURL(file); }); }
+  for (const maks of [256, 192, 160, 128, 96]) {
+    const r = Math.min(1, maks / Math.max(src.width, src.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(src.width * r)); c.height = Math.max(1, Math.round(src.height * r));
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    let url = c.toDataURL('image/png');
+    if (url.length > 45000) { const w = c.toDataURL('image/webp', 0.9); if (/^data:image\/webp/.test(w)) url = w; }
+    if (url.length <= 45000) return url;
+  }
+  throw new Error('Gambar terlalu rumit untuk dijadikan logo. Coba gambar yang lebih sederhana.');
+}
 
 /* ======================= AKUN SAYA ======================= */
 Router.daftar('akun', {

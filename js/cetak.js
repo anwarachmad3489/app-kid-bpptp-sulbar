@@ -20,9 +20,10 @@ var CETAK = (function () {
     lap_opt: [['ringkasan', 'Ringkasan status'], ['tabel', 'Daftar laporan serangan'], ['ttd', 'Tanda tangan']],
     ba: [['pembuka', 'Kalimat pembuka (tanggal & lokasi)', 1], ['tabel_bibit', 'Tabel bibit per pohon asal', 1], ['rekap_kualitas', 'Rekap kualitas'], ['info_admin', 'Informasi administrasi'], ['tim', 'Tim pengambilan', 1], ['catatan', 'Catatan'], ['foto', 'Dokumentasi foto', 1], ['penutup', 'Kalimat penutup'], ['ttd', 'Tanda tangan', 1]]
   };
+  /* Kolom: [kunci, judul, wajib, tersembunyi-bawaan] */
   var KOLOM = {
-    lap_sesi: { tabel: [['no', 'No'], ['pohon', 'No. Pohon'], ['blok', 'Blok'], ['pit', 'PIT'], ['jml_tandan', 'Tandan'], ['buah_tandan', 'Buah per Tandan'], ['total_buah', 'Total Buah'], ['petugas', 'Pencatat']] },
-    rekap_sesi: { tabel: [['no', 'No'], ['tanggal', 'Tanggal'], ['status', 'Status'], ['pohon', 'Pohon'], ['pohonPit', 'Pohon PIT'], ['tandan', 'Tandan'], ['buah', 'Total Buah'], ['bibit', 'Bibit'], ['biaya', 'Biaya (Rp)']] },
+    lap_sesi: { tabel: [['no', 'No'], ['pohon', 'No. Pohon'], ['blok', 'Blok'], ['pit', 'PIT'], ['jml_tandan', 'Tandan'], ['buah_tandan', 'Buah per Tandan'], ['total_buah', 'Total Buah'], ['petugas', 'Pencatat'], ['keterangan', 'Keterangan', 0, 1]] },
+    rekap_sesi: { tabel: [['no', 'No'], ['tanggal', 'Tanggal'], ['panen_ke', 'Panen Ke'], ['status', 'Status'], ['pohon', 'Pohon'], ['pohonPit', 'Pohon PIT'], ['tandan', 'Tandan'], ['buah', 'Total Buah'], ['bibit', 'Bibit'], ['biaya', 'Biaya (Rp)']] },
     rekap_pohon: { tabel: [['no', 'No'], ['pohon', 'No. Pohon'], ['blok', 'Blok'], ['pit', 'PIT'], ['kali', 'Kali Panen'], ['tandan', 'Tandan'], ['buah', 'Total Buah'], ['rata', 'Rata-rata/Panen'], ['bibit', 'Bibit']] },
     rekap_tahun: { tabel: [['tahun', 'Tahun'], ['sesi', 'Sesi'], ['tandan', 'Tandan'], ['buah', 'Total Buah'], ['bibit', 'Bibit'], ['biaya', 'Biaya (Rp)']] },
     lap_pml: { tabel: [['no', 'No'], ['tanggal', 'Tanggal'], ['jenis', 'Jenis'], ['lokasi', 'Cakupan'], ['uraian', 'Uraian'], ['pelaksana', 'Pelaksana'], ['dicatat_oleh', 'Pencatat']] },
@@ -61,7 +62,7 @@ var CETAK = (function () {
       ttd: { tampil: true, posisi: jenis === 'ba' ? 'sebar' : 'kanan', kota: 'Polewali', tanggalOtomatis: true, kolom: [] }
     };
     var kol = KOLOM[jenis] || {};
-    Object.keys(kol).forEach(function (tb) { t.kolom[tb] = kol[tb].map(function (c) { return { k: c[0], j: c[1], t: true }; }); });
+    Object.keys(kol).forEach(function (tb) { t.kolom[tb] = kol[tb].map(function (c) { return { k: c[0], j: c[1], t: !c[3] }; }); });
     if (jenis === 'ba') {
       t.judul = 'BERITA ACARA PENGAMBILAN BUAH BIBIT KELAPA DALAM';
       t.formatNomor = '{urut}/BA-BIBIT/KID-DARMA/{romawi}/{tahun}';
@@ -94,7 +95,14 @@ var CETAK = (function () {
       var def = KOLOM[jenis][tb], cur = t.kolom[tb] || [], ada = {};
       cur = cur.filter(function (c) { return def.some(function (d) { return d[0] === c.k; }); });
       cur.forEach(function (c) { ada[c.k] = 1; });
-      def.forEach(function (d) { if (!ada[d[0]]) cur.push({ k: d[0], j: d[1], t: true }); if (d[2]) cur.forEach(function (c) { if (c.k === d[0]) c.t = true; }); });
+      def.forEach(function (d, di) {
+        if (!ada[d[0]]) {                         // kolom baru: sisipkan setelah kolom bawaan sebelumnya
+          var pos = di === 0 ? 0 : cur.length;
+          for (var j = di - 1; j >= 0; j--) { var ix = -1; cur.forEach(function (c, ci) { if (c.k === def[j][0]) ix = ci; }); if (ix >= 0) { pos = ix + 1; break; } }
+          cur.splice(pos, 0, { k: d[0], j: d[1], t: !d[3] });
+        }
+        if (d[2]) cur.forEach(function (c) { if (c.k === d[0]) c.t = true; });
+      });
       t.kolom[tb] = cur;
     });
     if (FONT.indexOf(t.halaman.font) < 0) t.halaman.font = b.halaman.font;
@@ -189,10 +197,11 @@ var CETAK = (function () {
   var ISI = {
     lap_sesi: function (k, d, t) {
       var s = d.sesi || {};
-      if (k === 'ringkasan') return kv([['Tanggal panen', (s.hari ? s.hari + ', ' : '') + tgl(s.tanggal)], ['Status sesi', s.status], ['Pohon dipanen', angka((d.pohon || []).length) + ' dari 293 pohon'], ['Total tandan', angka(d.totalTandan)], ['Total buah', angka(d.totalBuah) + ' butir']]);
-      if (k === 'per_blok') return '<h3>Total per Blok</h3>' + tabel([{ k: 'blok', j: 'Blok', t: 1 }, { k: 'pohon', j: 'Pohon', t: 1 }, { k: 'tandan', j: 'Tandan', t: 1 }, { k: 'buah', j: 'Total Buah', t: 1 }], ['A', 'B', 'C'].map(function (b) { var x = (d.blok || {})[b] || {}; return { blok: b, pohon: x.pohon || 0, tandan: x.tandan || 0, buah: x.buah || 0 }; }), function (r, c) { return c === 'blok' ? C('Blok ' + r.blok) : N(r[c]); });
+      if (k === 'ringkasan') return kv([['Tanggal panen', (s.hari ? s.hari + ', ' : '') + tgl(s.tanggal)], ['Panen ke', s.panen_ke ? s.panen_ke + ' (Tahun ' + (s.tahun || String(s.tanggal || '').slice(0, 4)) + ')' : '-'], ['Pohon dipanen', angka((d.pohon || []).length) + ' dari 293 pohon'], ['Total tandan', angka(d.totalTandan)], ['Total buah', angka(d.totalBuah) + ' butir']]);
+      if (k === 'per_blok') { var rb = ['A', 'B', 'C'].map(function (b) { var x = (d.blok || {})[b] || {}; return { blok: b, pohon: x.pohon || 0, tandan: x.tandan || 0, buah: x.buah || 0 }; }), jb = function (c) { return rb.reduce(function (a, r) { return a + (Number(r[c]) || 0); }, 0); };
+        return '<h3>Total per Blok</h3>' + tabel([{ k: 'blok', j: 'Blok', t: 1 }, { k: 'pohon', j: 'Pohon', t: 1 }, { k: 'tandan', j: 'Tandan', t: 1 }, { k: 'buah', j: 'Total Buah', t: 1 }], rb, function (r, c) { return c === 'blok' ? C('Blok ' + r.blok) : N(r[c]); }, function (c) { return c === 'blok' ? C('Total') : N(jb(c)); }); }
       if (k === 'pit_vs') { var p = d.pitVs || { pit: {}, non: {} }; return '<h3>Perbandingan Pohon PIT dan Non-PIT</h3>' + tabel([{ k: 'g', j: 'Kelompok', t: 1 }, { k: 'pohon', j: 'Pohon', t: 1 }, { k: 'buah', j: 'Total Buah', t: 1 }, { k: 'rata', j: 'Rata-rata/Pohon', t: 1 }], [{ g: 'Pohon PIT', pohon: p.pit.pohon || 0, buah: p.pit.buah || 0 }, { g: 'Non-PIT', pohon: p.non.pohon || 0, buah: p.non.buah || 0 }], function (r, c) { return c === 'g' ? r.g : c === 'rata' ? N(r.pohon ? r.buah / r.pohon : 0) : N(r[c]); }); }
-      if (k === 'tabel') return '<h3>Data Panen per Pohon</h3>' + tabel(t.kolom.tabel, d.pohon || [], function (r, c, i) { return c === 'no' ? C(i + 1) : c === 'pit' ? C(r.pit ? 'PIT' : '-') : c === 'pohon' || c === 'blok' ? C(r[c]) : c === 'jml_tandan' || c === 'total_buah' ? N(r[c]) : c === 'buah_tandan' ? String(r.buah_tandan || '').replace(/,/g, ', ') : r[c]; }, function (c) { return c === 'no' ? 'Jumlah' : c === 'jml_tandan' ? N(d.totalTandan) : c === 'total_buah' ? N(d.totalBuah) : ''; });
+      if (k === 'tabel') return '<h3>Data Panen per Pohon</h3>' + tabel(t.kolom.tabel, d.pohon || [], function (r, c, i) { return c === 'no' ? C(i + 1) : c === 'pit' ? C(r.pit ? 'PIT' : '-') : c === 'pohon' || c === 'blok' ? C(r[c]) : c === 'jml_tandan' || c === 'total_buah' ? N(r[c]) : c === 'buah_tandan' ? String(r.buah_tandan || '').replace(/,/g, ', ') : c === 'keterangan' ? (r.keterangan || '') : r[c]; }, function (c) { return c === 'no' ? 'Jumlah' : c === 'jml_tandan' ? N(d.totalTandan) : c === 'total_buah' ? N(d.totalBuah) : ''; });
       if (k === 'sortir') { var so = d.sortir; if (!so) return '<h3>Hasil Sortir</h3><p><i>Sortir belum disimpan.</i></p>'; var kat = [['bibit', 'Buah Dijadikan Bibit'], ['rusak', 'Buah Tidak Layak / Rusak'], ['kecil', 'Kecil'], ['ringan', 'Ringan'], ['kopong', 'Kopong'], ['lain', 'Keperluan Lain']]; return '<h3>Hasil Sortir</h3>' + tabel([{ k: 'l', j: 'Kategori', t: 1 }, { k: 'v', j: 'Jumlah Buah', t: 1 }], kat.map(function (x) { return { l: x[1], v: so[x[0]] }; }), function (r, c) { return c === 'v' ? N(r.v) : r.l; }, function (c) { return c === 'l' ? 'Total tersortir (dipanen: ' + angka(d.totalBuah) + ')' : N(so.total); }); }
       if (k === 'bibit') return (d.bibit && d.bibit.length) ? '<h3>Bibit per Pohon Asal</h3>' + tabel([{ k: 'no', j: 'No', t: 1 }, { k: 'pohon', j: 'No. Pohon', t: 1 }, { k: 'pit', j: 'PIT', t: 1 }, { k: 'jumlah', j: 'Jumlah', t: 1 }, { k: 'kualitas', j: 'Kualitas', t: 1 }], d.bibit, function (r, c, i) { return c === 'no' ? C(i + 1) : c === 'pit' ? C(r.pit ? 'PIT' : '-') : c === 'jumlah' ? N(r.jumlah) : C(r[c]); }) : '';
       if (k === 'tim') return '<h3>Tim Panen</h3>' + tabel([{ k: 'no', j: 'No', t: 1 }, { k: 'nama', j: 'Nama', t: 1 }, { k: 'peran', j: 'Peran', t: 1 }, { k: 'keterangan', j: 'Keterangan', t: 1 }], d.tim || [], function (r, c, i) { return c === 'no' ? C(i + 1) : r[c]; });
@@ -204,7 +213,7 @@ var CETAK = (function () {
       var rows = d.data || [], tot = d.total || {};
       if (k === 'ringkasan') return kv([['Tahun', d.tahun], ['Jumlah sesi', angka(rows.length)], ['Total buah', angka(tot.buah) + ' butir'], ['Total bibit', angka(tot.bibit) + ' butir'], ['Total biaya', 'Rp ' + angka(tot.biaya)]]);
       if (k === 'grafik') return '<h3>Perolehan per Sesi</h3>' + grafik(rows.slice().reverse().map(function (r) { return { label: tgl(r.tanggal).replace(/ \d{4}$/, ''), buah: r.buah, bibit: r.bibit }; }), ['buah', 'bibit'], ['#2f6b4f', '#f2b134'], ['Total buah', 'Bibit']);
-      if (k === 'tabel') return '<h3>Rekap per Sesi</h3>' + tabel(t.kolom.tabel, rows, function (r, c, i) { return c === 'no' ? C(i + 1) : c === 'tanggal' ? tgl(r.tanggal) : c === 'status' ? C(r.status) : N(r[c]); }, function (c) { return c === 'no' ? '' : c === 'tanggal' ? 'Jumlah' : c === 'status' ? '' : N(tot[c]); });
+      if (k === 'tabel') return '<h3>Rekap per Sesi</h3>' + tabel(t.kolom.tabel, rows, function (r, c, i) { return c === 'no' ? C(i + 1) : c === 'tanggal' ? tgl(r.tanggal) : c === 'panen_ke' ? C(r.panen_ke || '-') : c === 'status' ? C(r.status) : N(r[c]); }, function (c) { return c === 'no' ? '' : c === 'tanggal' ? 'Jumlah' : c === 'status' || c === 'panen_ke' ? '' : N(tot[c]); });
       return '';
     },
     rekap_pohon: function (k, d, t) {
@@ -263,7 +272,7 @@ var CETAK = (function () {
       body += b.k === 'ttd' ? ttd(t, d) : (isi ? isi(b.k, d, t) : '');
     });
     if (t.kaki) body += '<div class="kaki">' + esc(t.kaki) + (d.dicetakOleh ? ' · dicetak oleh ' + esc(d.dicetakOleh) : '') + (d.waktuCetak ? ' · ' + esc(d.waktuCetak) : '') + '</div>';
-    return '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>' + esc(t.judul) + '</title><style>' + css(t) + (opsi.cssTambahan || '') + '</style></head><body>' + body + '</body></html>';
+    return '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>' + esc(opsi.judulDokumen || t.judul) + '</title><style>' + css(t) + (opsi.cssTambahan || '') + '</style></head><body>' + body + '</body></html>';
   }
 
   function nomorBa(format, urut, tanggal) {

@@ -3,7 +3,7 @@
    komponen UI (toast, modal, formulir), grafik SVG, berkas, cetak PDF, PWA. Tanpa framework & tanpa CDN. */
 'use strict';
 const CFG = window.CONFIG || {};
-const VERSI = '1.0.0';
+const VERSI = '1.1.0';
 
 /* ================= Utilitas ================= */
 const $ = (s, r) => (r || document).querySelector(s);
@@ -39,7 +39,7 @@ const Muat = {
 
 /* ================= Klien API ================= */
 const BACA = {};
-'auth.boot dash.data pohon.list pohon.detail sesi.list panen.list sesi.kelola lap.sesi lap.rekap foto.list foto.thumbs foto.lihat dok.list dok.unduh pml.list pml.laporan opt.list opt.detail ba.list ba.konteks ba.detail ba.unduh tpl.semua tpl.versi user.list log.list pengaturan.get notif.pengaturan crm.list crm.interaksi blast.list mig.pindai notif.kuras'
+'auth.boot dash.data pohon.list pohon.detail sesi.list panen.list sesi.kelola lap.sesi lap.rekap foto.list foto.thumbs foto.lihat dok.list dok.unduh pml.list pml.laporan opt.list opt.detail ba.list ba.konteks ba.detail ba.unduh tpl.semua tpl.versi user.list log.list pengaturan.get notif.pengaturan crm.list crm.interaksi blast.list mig.pindai notif.kuras live.data merek.logo'
   .split(/\s+/).forEach((a) => { BACA[a] = 1; });
 class ApiError extends Error { constructor(code, message, fields) { super(message || 'Terjadi kesalahan.'); this.code = code || 'SERVER'; this.fields = fields || null; } }
 
@@ -96,18 +96,21 @@ const API = {
   }
 };
 const kurasNotif = debounce(() => { API.panggil('notif.kuras', {}, { diam: true }).catch(() => { }); }, 600);
+/* Setelah menyimpan: SATU panggilan batch berisi boot + data menu yang terakhir dipakai,
+   agar pindah menu setelah menyimpan tetap instan (data sudah segar sebelum menu dibuka). */
 const segarkanBootNanti = debounce(() => {
   if (!Sesi.token) return;
-  API.panggil('auth.boot', {}, { diam: true }).then((b) => { if (hashData(b) !== hashData(Sesi.boot)) { Sesi.terapkanBoot(b); } }).catch(() => { });
+  Data._antre('auth.boot', {}, true).then((b) => { if (b && hashData(b) !== hashData(Sesi.boot)) { Sesi.terapkanBoot(b); } }).catch(() => { });
+  Data.segarkanBasi(4);
 }, 1500);
 
 /* ================= Lapisan data: SWR + dedupe + epoch + batcher + prefetch ================= */
 const Data = {
-  c: {}, inflight: {}, epoch: 0, dipakai: {}, antre: null, SEGAR: 30000,
+  c: {}, inflight: {}, epoch: 0, dipakai: {}, pakai: {}, antre: null, SEGAR: 30000,
   kunci: (a, p) => a + '|' + JSON.stringify(p || {}),
   ambil(a, p, o) {
     o = o || {}; const k = this.kunci(a, p), e = this.c[k], segar = o.ttl == null ? this.SEGAR : o.ttl;
-    this.dipakai[k] = 1;
+    this.dipakai[k] = 1; this.pakai[k] = Date.now();
     if (e && !o.paksa && !e.tulis) {
       if (e.basi || Date.now() - e.t > segar) this._jaringan(a, p, k, true);
       return Promise.resolve(e.d);
@@ -125,7 +128,7 @@ const Data = {
       const lama = this.c[k], h = hashData(d);
       this.c[k] = { d, t: Date.now(), h };
       this.simpanSesi();
-      if (latar && lama && lama.h !== h && this.dipakai[k]) Router.segarkanDiam();
+      if (latar && lama && lama.h !== h && (Router.kunciAktif ? Router.kunciAktif[k] : this.dipakai[k])) Router.segarkanDiam();   // render ulang hanya bila data halaman ini berubah
       return d;
     }, (er) => { delete this.inflight[k]; if (latar) return null; throw er; });
     this.inflight[k] = pr; return pr;
@@ -158,7 +161,14 @@ const Data = {
     (hasil || []).forEach((r, i) => { const q = minta && minta[i]; if (r && r.ok && q) this.c[this.kunci(q[0], q[1])] = { d: r.data, t: Date.now(), h: hashData(r.data) }; });
     this.simpanSesi();
   },
-  hapusSemua() { this.c = {}; this.inflight = {}; this.epoch++; try { sessionStorage.removeItem('swr_' + Sesi.uid); } catch (e) { } },
+  hapusSemua() { this.c = {}; this.inflight = {}; this.pakai = {}; this.epoch++; try { sessionStorage.removeItem('swr_' + Sesi.uid); } catch (e) { } },
+  /* Ambil ulang di latar data yang ditandai wajib-segar setelah menyimpan (paling baru dipakai dulu). */
+  segarkanBasi(n, maksByte) {
+    maksByte = maksByte || 30000;                       // data besar (mis. daftar 293 pohon) diambil saat menunya dibuka saja: hemat kuota HP
+    Object.keys(this.c).filter((k) => this.c[k].tulis && !this.inflight[k]).sort((a, b) => (this.pakai[b] || 0) - (this.pakai[a] || 0))
+      .filter((k) => { try { return JSON.stringify(this.c[k].d).length <= maksByte; } catch (e) { return false; } }).slice(0, n || 4)
+      .forEach((k) => { const i = k.indexOf('|'); let p = {}; try { p = JSON.parse(k.slice(i + 1)); } catch (e) { return; } this._jaringan(k.slice(0, i), p, k, true); });
+  },
   prefetch(daftar, segera) {
     const f = () => daftar.forEach((x) => { const k = this.kunci(x[0], x[1] || {}); if (!this.c[k] && !this.inflight[k]) this._jaringan(x[0], x[1] || {}, k, true); });
     if (segera) f(); else if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 2500 }); else setTimeout(f, 900);
@@ -234,7 +244,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) Akti
 /* ================= Router instan ================= */
 const Halaman = {};
 const Router = {
-  seq: 0, cur: null, gulir: {},
+  seq: 0, cur: null, gulir: {}, kunciAktif: null,
   daftar(id, def) { Halaman[id] = def; },
   urai() {
     const h = location.hash.replace(/^#\/?/, ''), i = h.indexOf('?'), id = (i >= 0 ? h.slice(0, i) : h) || 'beranda', q = {};
@@ -248,6 +258,8 @@ const Router = {
     let r = this.urai();
     if (!Halaman[r.id] || !Sesi.bisa(r.id)) r = { id: 'beranda', q: {} };
     const def = Halaman[r.id], my = ++this.seq, isi = $('#isi');
+    const kunciHal = {}; try { (def.muat ? def.muat(r.q, HST[r.id] = HST[r.id] || {}) : []).forEach((x) => { kunciHal[Data.kunci(x[0], x[1] || {})] = 1; }); } catch (e) { }
+    this.kunciAktif = kunciHal;
     if (this.cur && !opsi.diam) this.gulir[this.cur.id] = window.scrollY;
     const wadah = document.createElement('div'); wadah.className = 'isi-hal';
     const nanti = [];
@@ -307,10 +319,10 @@ const niatTerakhir = {};
 /* ================= Kerangka aplikasi (shell) ================= */
 const NAV_BAWAH = {
   pencatat: ['beranda', 'input', 'riwayat', 'laporan'], koordinator: ['beranda', 'input', 'sortir', 'laporan'],
-  popt: ['beranda', 'serangan', 'pemeliharaan', 'laporan'], kasi: ['beranda', 'laporan', 'ba', 'pohon'],
+  popt: ['beranda', 'serangan', 'pemeliharaan', 'laporan'], perbenihan: ['beranda', 'pemeliharaan', 'serangan', 'laporan'], kasi: ['beranda', 'laporan', 'ba', 'pohon'],
   kupt: ['beranda', 'laporan', 'ba', 'pohon'], admin: ['beranda', 'input', 'laporan', 'pengguna']
 };
-const LABEL_PENDEK = { beranda: 'Beranda', input: 'Input', riwayat: 'Riwayat', sortir: 'Sortir', laporan: 'Laporan', serangan: 'Hama', pemeliharaan: 'Rawat', ba: 'B. Acara', pohon: 'Pohon', pengguna: 'Pengguna' };
+const LABEL_PENDEK = { beranda: 'Beranda', input: 'Input', riwayat: 'Riwayat', sortir: 'Sortir', laporan: 'Laporan', serangan: 'Hama', pemeliharaan: 'Rawat', ba: 'B. Acara', pohon: 'Pohon', pengguna: 'Pengguna', live: 'Live' };
 const Shell = {
   gambar() {
     const b = Sesi.boot; if (!b) return;
@@ -333,6 +345,7 @@ const Shell = {
     $('#avatar').textContent = inisial(b.me.nama);
     const titik = $('#lonceng .titik'); if (titik) titik.hidden = !(b.badge.serangan > 0);
     if (Router.cur) this.tandaiAktif(Router.cur.id, (Halaman[Router.cur.id] || {}).judul);
+    Merek.periksa(b.set && b.set.LOGO_APP_V);
   },
   tandaiAktif(id, judul) {
     $$('[data-menu]').forEach((a) => a.classList.toggle('aktif', a.getAttribute('data-menu') === id));
@@ -354,6 +367,7 @@ const Login = {
     $('#login-galat').hidden = true;
     setTimeout(() => { const u = $('#in-username'); if (u && !u.value) u.focus(); }, 50);
     API.hangatkan('login');
+    Merek.diLogin();
   },
   pasang() {
     $('#form-login').addEventListener('submit', (e) => {
@@ -369,9 +383,18 @@ const Login = {
   }
 };
 function tampilApp() { $('#muat-awal').hidden = true; $('#layar-login').hidden = true; $('#app').hidden = false; }
+/* Setelah masuk: data semua menu peran ini diambil lebih dulu saat peramban senggang (≤10 baca per panggilan),
+   sehingga membuka menu untuk pertama kali pun langsung tampil. */
 function pascaMasuk() {
-  const menu = (Sesi.boot.menu || []).map((m) => m.id).filter((id) => id !== 'beranda').slice(0, 5);
-  Data.prefetch(menu.reduce((a, id) => { const d = Halaman[id]; return d && d.muat ? a.concat(d.muat({}, HST[id] || {})) : a; }, []).concat([['tpl.semua', {}]]));
+  const ada = {}, daftar = [];
+  (Sesi.boot.menu || []).map((m) => m.id).filter((id) => id !== 'beranda' && id !== 'akun').forEach((id) => {
+    const d = Halaman[id]; if (!d || !d.muat) return;
+    let x = []; try { x = d.muat({}, HST[id] || {}); } catch (e) { }
+    x.forEach((m) => { const k = Data.kunci(m[0], m[1] || {}); if (!ada[k]) { ada[k] = 1; daftar.push(m); } });
+  });
+  daftar.push(['tpl.semua', {}]);
+  Data.prefetch(daftar.slice(0, 10));
+  if (daftar.length > 10) setTimeout(() => { if (Sesi.token) Data.prefetch(daftar.slice(10, 20)); }, 3500);
 }
 
 /* ================= Komponen UI ================= */
@@ -530,6 +553,53 @@ function lihatPdf(judul, mime, b64, nama) {
     tombol: [{ label: ikon('external-link') + ' Buka di tab baru', kelas: 'garis', aksi: () => { window.open(url, '_blank', 'noopener'); return false; } }, { label: ikon('download') + ' Unduh', aksi: () => { unduhB64(nama, mime, b64); return false; } }] });
 }
 
+/* Buka PDF langsung di tab baru (tab dibuka saat diklik agar tidak diblokir; isinya menyusul).
+   Berkas yang pernah dibuka disimpan di memori sehingga membuka ulang langsung tampil. */
+const PdfCache = { m: new Map(), maks: 6,
+  ambil(id) { const b = this.m.get(id); if (b) { this.m.delete(id); this.m.set(id, b); } return b; },
+  simpan(id, b) { this.m.set(id, b); while (this.m.size > this.maks) this.m.delete(this.m.keys().next().value); } };
+function bukaPdfTab(id, judul, ambil, btn) {
+  let w = null;
+  try { w = window.open('', '_blank'); } catch (e) { w = null; }
+  if (w) { try { w.document.title = judul; w.document.body.innerHTML = '<p style="font:16px/1.5 system-ui,sans-serif;padding:24px;color:#1C2B22">Membuka dokumen <b>' + esc(judul) + '</b>…</p>'; } catch (e) { } }
+  const tampil = (blob, nama) => {
+    const url = URL.createObjectURL(blob);
+    if (w && !w.closed) {
+      /* Pesan ini hanya terlihat bila browser (mis. sebagian HP) mengunduh PDF alih-alih menampilkannya. */
+      try { w.document.body.innerHTML = '<div style="font:16px/1.55 system-ui,sans-serif;padding:24px;color:#1C2B22;max-width:560px"><p>Dokumen <b>' + esc(judul) + '</b> sedang dibuka.</p><p style="color:#5B6B60">Bila tidak tampil di layar ini, buka dari notifikasi unduhan, atau <a href="' + url + '" download="' + esc(nama || judul + '.pdf') + '">unduh di sini</a>.</p></div>'; } catch (e) { }
+      try { w.location.replace(url); } catch (e) { w.location.href = url; }
+      setTimeout(() => URL.revokeObjectURL(url), 300000); return;
+    }
+    URL.revokeObjectURL(url);                                     // pop-up diblokir: tampilkan di aplikasi
+    blob.arrayBuffer().then((buf) => { let bin = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); lihatPdf(judul, blob.type || 'application/pdf', btoa(bin), nama); });
+  };
+  const ada = PdfCache.ambil(id);
+  if (ada) { tampil(ada.blob, ada.nama); return Promise.resolve(); }
+  return sibuk(btn, ambil()).then((f) => { const blob = blobDariB64(f.mime || 'application/pdf', f.data); PdfCache.simpan(id, { blob, nama: f.nama }); tampil(blob, f.nama); })
+    .catch((er) => { if (w && !w.closed) w.close(); toast(er.message, 'galat'); });
+}
+
+/* ================= Logo aplikasi (diganti Admin di menu Pengaturan) ================= */
+const Merek = {
+  lokal() { try { return { v: localStorage.getItem('kid_logo_v') || '', url: localStorage.getItem('kid_logo') || '' }; } catch (e) { return { v: '', url: '' }; } },
+  simpan(v, url) { try { if (v && url) { localStorage.setItem('kid_logo', url); localStorage.setItem('kid_logo_v', v); } else { localStorage.removeItem('kid_logo'); localStorage.removeItem('kid_logo_v'); } } catch (e) { } this.terapkan(); },
+  terapkan() {
+    const u = this.lokal().url;
+    $$('[data-logo]').forEach((el) => {
+      if (el.dataset.asli === undefined) el.dataset.asli = el.innerHTML;
+      el.innerHTML = u ? `<img src="${esc(u)}" alt="Logo">` : el.dataset.asli; el.classList.toggle('pakai-gambar', !!u);
+    });
+    const fav = $('link[rel="icon"]'); if (fav) { if (!fav.dataset.asli) fav.dataset.asli = fav.getAttribute('href'); fav.setAttribute('href', u || fav.dataset.asli); }
+  },
+  periksa(v) {
+    if (v === undefined || v === null) return;
+    if (v === this.lokal().v) return;
+    if (!v) { this.simpan('', ''); return; }
+    API.panggil('merek.logo', {}, { diam: true }).then((r) => this.simpan(r.v, r.logo)).catch(() => { });
+  },
+  diLogin() { API.panggil('merek.logo', { v: this.lokal().v }, { diam: true }).then((r) => { if (!r.sama) this.simpan(r.v, r.logo); }).catch(() => { }); }
+};
+
 /* ================= Miniatur foto (batch, cache memori) ================= */
 const Thumbs = {
   c: {}, antre: {}, t: null,
@@ -566,20 +636,27 @@ function lihatFoto(fileId, ket) {
 
 /* ================= Cetak / Simpan PDF (template dari menu Layout PDF) ================= */
 const Cetak = {
-  html(jenis, data) {
+  html(jenis, data, namaBerkas) {
     return Q('tpl.semua', {}).then((tpl) => {
       const t = tpl && tpl[jenis] ? tpl[jenis].config : CETAK.bawaan(jenis);
-      return CETAK.render(jenis, Object.assign({ dicetakOleh: Sesi.me && Sesi.me.nama, waktuCetak: sekarangTeks(), tanggalCetak: hariIni() }, data), t);
+      return CETAK.render(jenis, Object.assign({ dicetakOleh: Sesi.me && Sesi.me.nama, waktuCetak: sekarangTeks(), tanggalCetak: hariIni() }, data), t, namaBerkas ? { judulDokumen: namaBerkas } : undefined);
     });
   },
-  cetak(jenis, data, btn) {
-    return sibuk(btn, this.html(jenis, data).then((h) => this.kertas(h))).catch((er) => toast(er.message, 'galat'));
+  /* namaBerkas (opsional) = nama file PDF saat "Simpan sebagai PDF" */
+  cetak(jenis, data, btn, namaBerkas) {
+    return sibuk(btn, this.html(jenis, data, namaBerkas).then((h) => this.kertas(h, namaBerkas))).catch((er) => toast(er.message, 'galat'));
   },
-  kertas(html) {
+  kertas(html, namaBerkas) {
     const f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
     document.body.appendChild(f);
-    f.onload = () => { setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Gagal membuka dialog cetak.', 'galat'); } setTimeout(() => f.remove(), 60000); }, 150); };
+    f.onload = () => { setTimeout(() => {
+      const judulLama = document.title;
+      if (namaBerkas) document.title = namaBerkas;               // sebagian peramban memakai judul halaman induk sebagai nama file
+      try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Gagal membuka dialog cetak.', 'galat'); }
+      setTimeout(() => { if (namaBerkas && document.title === namaBerkas) document.title = judulLama; }, 1500);
+      setTimeout(() => f.remove(), 60000);
+    }, 150); };
     f.srcdoc = html;
     toast('Dialog cetak terbuka. Pilih "Simpan sebagai PDF" untuk mengunduh.', 'info', 5000);
   }
@@ -610,6 +687,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEv
 
 /* ================= Mulai ================= */
 function mulai() {
+  Merek.terapkan();
   Login.pasang();
   $('#tirai').onclick = () => Shell.tutupLaci();
   document.addEventListener('click', (e) => {
@@ -631,7 +709,8 @@ function mulai() {
   const lama = Sesi.bootTersimpan();
   if (lama) {
     Sesi.terapkanBoot(lama); Data.pulihkanSesi(); tampilApp(); Router.tampilkan();
-    API.panggil('auth.boot', {}, { diam: true }).then((b) => { if (hashData(b) !== hashData(lama)) Sesi.terapkanBoot(b); })
+    /* boot ikut digabung dalam 1 panggilan batch bersama penyegaran data halaman ini */
+    Data._antre('auth.boot', {}, true).then((b) => { if (hashData(b) !== hashData(lama)) Sesi.terapkanBoot(b); })
       .catch((er) => { if (er.code === 'AUTH_REQUIRED') Sesi.berakhir(er.message); });
     pascaMasuk();
   } else {
